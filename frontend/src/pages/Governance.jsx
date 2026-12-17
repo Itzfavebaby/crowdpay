@@ -386,10 +386,14 @@ export default function Governance() {
                 <h2 className="text-xl font-semibold text-gray-900 mb-4">Create Proposal</h2>
                 <form onSubmit={handleCreateProposal} className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label
+                      htmlFor="proposal-fee-bps"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
                       Proposed Platform Fee (basis points)
                     </label>
                     <input
+                      id="proposal-fee-bps"
                       type="number"
                       min="0"
                       max="1000"
@@ -407,10 +411,14 @@ export default function Governance() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label
+                      htmlFor="proposal-creator-share-bps"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
                       Proposed Creator Share (basis points)
                     </label>
                     <input
+                      id="proposal-creator-share-bps"
                       type="number"
                       min="0"
                       max="10000"
@@ -426,10 +434,14 @@ export default function Governance() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label
+                      htmlFor="proposal-rationale"
+                      className="block text-sm font-medium text-gray-700 mb-1"
+                    >
                       Rationale
                     </label>
                     <textarea
+                      id="proposal-rationale"
                       required
                       minLength="10"
                       maxLength="1000"

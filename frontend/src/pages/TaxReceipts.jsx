@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { stellarExpertTxUrl } from '../config/stellar';
@@ -17,7 +17,10 @@ function downloadBlob({ blob, filename }) {
 export default function TaxReceipts() {
   const [receipts, setReceipts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [downloading, setDownloading] = useState('');
+  // Each request owns its own busy key ('all' or a receipt id), so finishing
+  // one download never clears the busy state of another in-flight request.
+  const [busyKeys, setBusyKeys] = useState(() => new Set());
+  const inFlightRef = useRef(new Set());
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -39,29 +42,26 @@ export default function TaxReceipts() {
     };
   }, []);
 
-  async function downloadAll() {
-    setDownloading('all');
+  async function runDownload(key, task, fallbackMessage) {
+    if (inFlightRef.current.has(key)) return;
+    inFlightRef.current.add(key);
+    setBusyKeys(new Set(inFlightRef.current));
     setError('');
     try {
-      downloadBlob(await api.downloadTaxReceiptsPdf());
+      downloadBlob(await task());
     } catch (err) {
-      setError(err.message || 'Could not download receipts');
+      setError(err.message || fallbackMessage);
     } finally {
-      setDownloading('');
+      inFlightRef.current.delete(key);
+      setBusyKeys(new Set(inFlightRef.current));
     }
   }
 
-  async function downloadOne(id) {
-    setDownloading(id);
-    setError('');
-    try {
-      downloadBlob(await api.downloadTaxReceiptPdf(id));
-    } catch (err) {
-      setError(err.message || 'Could not download receipt');
-    } finally {
-      setDownloading('');
-    }
-  }
+  const downloadAll = () =>
+    runDownload('all', () => api.downloadTaxReceiptsPdf(), 'Could not download receipts');
+
+  const downloadOne = (id) =>
+    runDownload(id, () => api.downloadTaxReceiptPdf(id), 'Could not download receipt');
 
   return (
     <main className="container" style={{ paddingTop: '2rem', paddingBottom: '3rem' }}>
@@ -85,10 +85,10 @@ export default function TaxReceipts() {
           <button
             type="button"
             className="btn-primary"
-            disabled={downloading === 'all'}
+            disabled={busyKeys.has('all')}
             onClick={downloadAll}
           >
-            {downloading === 'all' ? 'Preparing...' : 'Download all PDFs'}
+            {busyKeys.has('all') ? 'Preparing...' : 'Download all PDFs'}
           </button>
         )}
       </div>
@@ -148,11 +148,11 @@ export default function TaxReceipts() {
                 </div>
                 <button
                   type="button"
-                  disabled={downloading === receipt.id}
+                  disabled={busyKeys.has(receipt.id)}
                   onClick={() => downloadOne(receipt.id)}
                   style={{ alignSelf: 'flex-start' }}
                 >
-                  {downloading === receipt.id ? 'Preparing...' : 'Download PDF'}
+                  {busyKeys.has(receipt.id) ? 'Preparing...' : 'Download PDF'}
                 </button>
               </div>
             </article>

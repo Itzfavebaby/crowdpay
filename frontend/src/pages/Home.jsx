@@ -97,6 +97,25 @@ export default function Home() {
 
   const limit = Number(searchParams.get('limit') || 20);
   const offset = Number(searchParams.get('offset') || 0);
+  // Identity of the active list query. Updated during render so a "Load more"
+  // response started under older filters is recognised as stale immediately,
+  // before the filter effect has had a chance to bump filterRequestIdRef.
+  const queryKey = JSON.stringify([
+    search,
+    status,
+    asset,
+    category,
+    minProgress,
+    minFunding,
+    maxFunding,
+    deadlineWithin,
+    creatorVerified,
+    country,
+    sort,
+    requestVersion,
+  ]);
+  const queryKeyRef = useRef(queryKey);
+  queryKeyRef.current = queryKey;
 
   useEffect(() => {
     const urlSort = searchParams.get('sort') || 'newest';
@@ -251,6 +270,10 @@ export default function Home() {
     if (loadingMore || !hasMore || paginationRequestRef.current) return;
 
     const activeFilterRequestId = filterRequestIdRef.current;
+    const activeQueryKey = queryKey;
+    const isStale = () =>
+      activeFilterRequestId !== filterRequestIdRef.current ||
+      activeQueryKey !== queryKeyRef.current;
     paginationRequestRef.current = true;
     const scrollPosition = window.scrollY;
     setLoadingMore(true);
@@ -273,14 +296,12 @@ export default function Home() {
         offset: page * 20,
       });
 
-      if (activeFilterRequestId !== filterRequestIdRef.current) return;
+      if (isStale()) return;
 
-      setCampaigns((prev) => {
-        const incoming = next || [];
-        const updated = mergeUniqueCampaigns(prev, incoming);
-        setHasMore(incoming.length > 0 && updated.length < nextTotal);
-        return updated;
-      });
+      const incoming = next || [];
+      const updated = mergeUniqueCampaigns(campaigns, incoming);
+      setCampaigns(updated);
+      setHasMore(incoming.length > 0 && updated.length < nextTotal);
       setTotal(nextTotal);
       setPage((p) => p + 1);
 
@@ -288,10 +309,10 @@ export default function Home() {
         window.scrollTo({ top: scrollPosition });
       });
     } catch (err) {
-      if (activeFilterRequestId !== filterRequestIdRef.current) return;
+      if (isStale()) return;
       setListError(err.message || t('home.loadingCampaigns'));
     } finally {
-      if (activeFilterRequestId === filterRequestIdRef.current) {
+      if (!isStale()) {
         paginationRequestRef.current = false;
         setLoadingMore(false);
       }
